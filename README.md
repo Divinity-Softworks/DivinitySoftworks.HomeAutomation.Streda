@@ -22,6 +22,24 @@ The box is the heart of the house's electrical installation, so the integration 
   automation switch an entity;
 - it never sends Zigbee2MQTT bridge requests, never publishes retained messages and never changes settings.
 
+## Isolectra may close access
+
+Isolectra changes the Streda box remotely with updates. Since November 2026 they switch off the box's
+Zigbee2MQTT dashboard (port `8888`, `frontend.enabled: false`), and at some houses they have also closed the
+MQTT connection this integration uses (port `1883`), saying external integrations are not supported.
+
+If that happens to your box:
+
+- the integration shows **Cannot connect** (port closed) or **refused the username or password** (a login was
+  added), and the Streda entities become unavailable;
+- your lights and wall switches keep working as before: Zigbee2MQTT and the broker talk to each other inside
+  the box, and the button links are set up by Isolectra;
+- automations in Home Assistant that use Streda devices stop.
+
+There is nothing this integration can do about it: only Isolectra can open the connection again. The
+alternative is to run your own Zigbee network (your own coordinator with Zigbee2MQTT, which supports Streda
+devices since 2026), which means pairing every device again and losing Isolectra's button links.
+
 ## What you get
 
 | Streda device | Entities |
@@ -104,7 +122,8 @@ host networking; enter the address yourself in those cases.
   nmap -p 1883,8888 --open 192.168.68.0/22
   ```
 
-  The box answers on port `1883` (MQTT) and `8888` (its Zigbee2MQTT dashboard: change things at your own risk).
+  The box answers on port `1883` (MQTT). Older boxes also answer on `8888`, the Zigbee2MQTT dashboard (change
+  things at your own risk); Isolectra switches that off with updates, which does not affect the integration.
 - **Confirm** it is the box (read-only):
 
   ```bash
