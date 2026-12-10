@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "Streda box {host}",
     "step": {
       "pick": {
         "title": "Isolectra Streda (Unofficial)",
@@ -10,31 +11,30 @@
       },
       "manual": {
         "title": "Isolectra Streda (Unofficial)",
-        "description": "Enter the IP address of your Streda box (reserve a fixed address for it in your router). The automatic search only finds boxes on Home Assistant's own network that don't require a login. [How to find the IP address]({find_ip_url})\n\nThis integration uses its own connection, next to any MQTT setup you already have. It only reads from the box; it sends a command only when you switch a device.",
+        "description": "Enter the IP address of your Streda box. A fixed address for the box in your router is recommended, but not required: if the box gets a new address, the integration finds it again by itself. The automatic search only finds boxes on Home Assistant's own network. [How to find the IP address]({find_ip_url})\n\nThis integration uses its own connection, next to any MQTT setup you already have. It only reads from the box; it sends a command only when you switch a device.",
         "data": {
           "host": "IP address of the Streda box",
           "port": "Port",
-          "username": "Username",
-          "password": "Password",
           "base_topic": "Zigbee2MQTT base topic"
         },
         "data_description": {
           "host": "For example 192.168.68.50.",
           "port": "The box's MQTT port, normally 1883.",
-          "username": "Leave empty unless your box requires a login.",
           "base_topic": "Leave at zigbee2mqtt unless your box uses another topic."
         }
       },
       "reconfigure": {
         "title": "Isolectra Streda (Unofficial)",
-        "description": "Change the connection to your Streda box, for example after it got a new IP address.",
+        "description": "Change the connection to your Streda box, for example after it got a new IP address that the integration could not find by itself, or after the box was replaced.",
         "data": {
           "host": "IP address of the Streda box",
           "port": "Port",
-          "username": "Username",
-          "password": "Password",
           "base_topic": "Zigbee2MQTT base topic"
         }
+      },
+      "dhcp_confirm": {
+        "title": "Isolectra Streda (Unofficial)",
+        "description": "A Streda box with {count} devices was found at {host}. Do you want to set it up?\n\nThis integration only reads from the box; it sends a command only when you switch a device."
       }
     },
     "progress": {
@@ -42,12 +42,25 @@
     },
     "error": {
       "cannot_connect": "Cannot connect to the Streda box. Check the IP address and port, and that Home Assistant is on the same network.",
-      "invalid_auth": "The Streda box refused the username or password.",
-      "no_device_list": "Connected, but no device list was received within 10 seconds. Is this a Streda box, and is the base topic correct?"
+      "login_required": "The Streda box now requires a login, probably added by Isolectra. This integration cannot log in; only Isolectra can open the connection again.",
+      "no_device_list": "Connected, but no device list was received within 10 seconds. Is this a Streda box, and is the base topic correct?",
+      "not_streda_box": "Connected, but this is not a Streda box: its device list has no Streda devices or no Zigbee coordinator."
     },
     "abort": {
       "already_configured": "This Streda box is already set up.",
+      "not_ready": "A Streda box was found, but an existing Streda entry has not connected since the update. Wait until it has connected once, then try again.",
+      "not_streda_device": "This device is not a Streda box.",
       "reconfigure_successful": "The connection to the Streda box was updated."
+    }
+  },
+  "issues": {
+    "box_not_found": {
+      "title": "Streda box not found",
+      "description": "{title} no longer answers at {host}, and no Streda box with the same Zigbee coordinator was found on the network. Check that the box is powered and connected, or enter its new address with Reconfigure: Settings > Devices & services > Isolectra Streda (Unofficial) > three dots > Reconfigure.\n\nThe integration keeps searching by itself, at most once every 10 minutes and later once an hour; this message disappears when the box is back."
+    },
+    "login_required": {
+      "title": "Streda box requires a login",
+      "description": "The Streda box of {title} at {host} refuses the connection because it now requires a login, probably added by Isolectra. This integration cannot log in, and your lights and wall switches keep working as before; only Home Assistant can no longer see or switch your Streda devices. Only Isolectra can open the connection again.\n\nThis message disappears when the box accepts the connection again."
     }
   },
   "selector": {

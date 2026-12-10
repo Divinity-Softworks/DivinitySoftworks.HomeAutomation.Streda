@@ -30,8 +30,9 @@ MQTT connection this integration uses (port `1883`), saying external integration
 
 If that happens to your box:
 
-- the integration shows **Cannot connect** (port closed) or **refused the username or password** (a login was
-  added), and the Streda entities become unavailable;
+- the integration shows **Cannot connect** (port closed) or **requires a login** (a login was added; the
+  integration cannot log in), and the Streda entities become unavailable. A login shows up as a repair issue
+  under **Settings → Repairs**;
 - your lights and wall switches keep working as before: Zigbee2MQTT and the broker talk to each other inside
   the box, and the button links are set up by Isolectra;
 - automations in Home Assistant that use Streda devices stop.
@@ -96,21 +97,40 @@ Copy `custom_components/streda` to `/config/custom_components/streda` and restar
 1. **Add the Isolectra Streda (Unofficial) integration** (Settings → Devices & services → Add integration). It first
    searches your network for Streda boxes (up to half a minute) and lists the ones it finds: pick yours.
 2. **Not found?** Choose *Enter the IP address myself* (or you get that form directly) and enter the box's
-   IP address, port `1883`, no username/password (unless your box has one), base topic `zigbee2mqtt`.
+   IP address, port `1883` and base topic `zigbee2mqtt`. There is no username or password: the box has none.
    See [Finding the IP address of the box](#finding-the-ip-address-of-the-box).
 3. All devices appear with generic names such as *Streda BN1-C c75a*. Name them and assign rooms in the UI.
    Tip: press a wall switch and watch which relay changes in the logbook to find out which is which.
 
-Preferably reserve a fixed IP address for the box in your router (DHCP reservation), so it does not change.
+A fixed IP address for the box in your router (DHCP reservation) is recommended, but not required: see
+[When the box gets a new IP address](#when-the-box-gets-a-new-ip-address).
+
+### When the box gets a new IP address
+
+The integration recognises the box by the Zigbee address of its own Zigbee radio (the coordinator), not by
+its IP address, and finds it again by itself:
+
+- **At startup**, if the box does not answer at its saved address, the integration searches Home Assistant's
+  network the same way as during setup (read-only, at most 1024 addresses, a /22) and continues at the box's
+  new address. The title of the entry follows, unless you renamed it.
+- **While Home Assistant runs**, if the box stays offline for 5 minutes, the integration reloads and searches.
+  A short restart of the box does not trigger a search.
+- **DHCP:** where Home Assistant sees the box ask for an address, it updates the address straight away.
+- Entities, names, rooms and automations stay as they are.
+
+If the box cannot be found, a repair issue appears under **Settings → Repairs**. The integration keeps
+searching by itself: the first time at once, then at most every 10 minutes, later once an hour. The issue
+disappears when the box is back. A box on another network (VLAN) than Home Assistant is not found; enter its
+address with **Reconfigure**. Reconfigure also takes a replacement box, if Isolectra swaps yours.
 
 ### How the search works
 
 The search is read-only, like the rest of the integration. It checks every address of Home Assistant's own
 network (at most 1024 addresses, e.g. a /22) for an open MQTT port `1883`. Each address that answers is asked
 once for its device list (`zigbee2mqtt/bridge/devices`); only a broker whose list contains Streda devices
-(manufacturer `TKHTechnology`) is offered. Nothing is published. The search does not find a box that requires a
-login, that is on another network (VLAN) than Home Assistant, or when Home Assistant runs in Docker without
-host networking; enter the address yourself in those cases.
+(manufacturer `TKHTechnology`) and a Zigbee coordinator is offered. Nothing is published. The search does not
+find a box that requires a login, that is on another network (VLAN) than Home Assistant, or when Home
+Assistant runs in Docker without host networking; enter the address yourself in those cases.
 
 ### Finding the IP address of the box
 
@@ -132,7 +152,15 @@ host networking; enter the address yourself in those cases.
 
 The integration uses **its own connection** to the box. You do not need Home Assistant's MQTT integration,
 and an existing MQTT setup (for example your own Mosquitto broker) is not affected.
-If the box gets a new IP address: Settings → Devices & services → Isolectra Streda (Unofficial) → ⋮ → **Reconfigure**.
+If the box gets a new IP address that the integration cannot find by itself: Settings → Devices & services →
+Isolectra Streda (Unofficial) → ⋮ → **Reconfigure**.
+
+### Upgrading to 1.2.0
+
+Nothing to do: entities, names and automations are kept. The first time the box answers after the update, the
+integration stores the box's Zigbee coordinator address, so it can find the box at another IP address later.
+The username and password fields are gone (the box has no login); a login stored by an older version is
+removed. Do not remove and re-add the integration: that creates new entities.
 
 ### Upgrading from 0.1.x
 
@@ -146,7 +174,7 @@ English and Dutch.
 
 ## Requirements
 
-- Home Assistant 2025.1 or newer
+- Home Assistant 2025.3 or newer (older versions ship an older `paho-mqtt`)
 - Network access from Home Assistant to the Streda box (same home network)
 - `paho-mqtt` (included with Home Assistant)
 

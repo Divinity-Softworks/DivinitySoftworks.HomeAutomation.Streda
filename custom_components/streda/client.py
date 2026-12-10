@@ -6,6 +6,10 @@
 Home Assistant can only be connected to one MQTT broker. Using a separate connection means the Streda box
 works next to any MQTT setup a user already has.
 
+The Streda box's broker has no login, so the integration never sends a username or password. A box that
+refuses the connection because it does require one is reported as `login_required`: that is how a user can
+tell "a login was added" (probably by Isolectra) from "the port is closed".
+
 paho-mqtt runs its network loop in a background thread; every callback is handed over to Home Assistant's
 event loop, so the rest of the integration only runs on the event loop.
 """
@@ -23,6 +27,8 @@ import paho.mqtt.client as paho
 
 from homeassistant.core import HomeAssistant
 
+from .const import STREDA_ZIGBEE_MANUFACTURER
+
 _LOGGER = logging.getLogger(__name__)
 
 KEEPALIVE = 60
@@ -30,25 +36,21 @@ PROBE_TIMEOUT = 10
 # MQTT 3.1.1 return codes 4/5 and MQTT 5 reason codes 134/135: bad credentials / not authorised.
 AUTH_FAILURES = {4, 5, 134, 135}
 
+ERROR_CANNOT_CONNECT = "cannot_connect"
+ERROR_LOGIN_REQUIRED = "login_required"
+ERROR_NO_DEVICE_LIST = "no_device_list"
 
-def _new_client(username: str | None, password: str | None, purpose: str) -> paho.Client:
-    client = paho.Client(
+
+def _new_client(purpose: str) -> paho.Client:
+    return paho.Client(
         paho.CallbackAPIVersion.VERSION2,
         client_id=f"ha-streda-{purpose}-{uuid4().hex[:8]}",
         protocol=paho.MQTTv311,
     )
-    if username:
-        client.username_pw_set(username, password or None)
-    return client
 
 
 def read_device_list(
-    host: str,
-    port: int,
-    username: str | None,
-    password: str | None,
-    base: str,
-    timeout: float = PROBE_TIMEOUT,
+    host: str, port: int, base: str, timeout: float = PROBE_TIMEOUT
 ) -> tuple[list[dict[str, Any]] | None, str | None]:
     """Connect once and read the retained device list (blocking; run in an executor). Only subscribes.
 
@@ -56,11 +58,11 @@ def read_device_list(
     """
     done = threading.Event()
     result: dict[str, Any] = {}
-    client = _new_client(username, password, "setup")
+    client = _new_client("setup")
 
     def on_connect(c: paho.Client, userdata: Any, flags: Any, reason: Any, props: Any) -> None:
         if reason.is_failure:
-            result["error"] = "invalid_auth" if reason.value in AUTH_FAILURES else "cannot_connect"
+            result["error"] = ERROR_LOGIN_REQUIRED if reason.value in AUTH_FAILURES else ERROR_CANNOT_CONNECT
             done.set()
         else:
             c.subscribe(f"{base}/bridge/devices")
@@ -79,7 +81,7 @@ def read_device_list(
         client.connect(host, port, keepalive=30)
     except (OSError, ValueError) as err:
         _LOGGER.debug("Cannot connect to %s:%s: %s", host, port, err)
-        return None, "cannot_connect"
+        return None, ERROR_CANNOT_CONNECT
     client.loop_start()
     try:
         done.wait(timeout)
@@ -89,7 +91,7 @@ def read_device_list(
     if "error" in result:
         return None, result["error"]
     if "devices" not in result:
-        return None, "no_device_list"
+        return None, ERROR_NO_DEVICE_LIST
     return result["devices"], None
 
 
@@ -98,15 +100,17 @@ def count_devices(devices: list[dict[str, Any]]) -> int:
     return sum(1 for d in devices if d.get("type") != "Coordinator")
 
 
-def probe(host: str, port: int, username: str | None, password: str | None, base: str) -> tuple[int | None, str | None]:
-    """Connect once and count the devices (blocking; run in an executor).
+def coordinator_ieee(devices: list[dict[str, Any]]) -> str | None:
+    """IEEE address of the Zigbee coordinator (the box's own Zigbee radio), if the list has one."""
+    for d in devices:
+        if d.get("type") == "Coordinator" and isinstance(ieee := d.get("ieee_address"), str) and ieee:
+            return ieee
+    return None
 
-    Returns (number of devices, None) on success, or (None, error key) on failure.
-    """
-    devices, error = read_device_list(host, port, username, password, base)
-    if devices is None:
-        return None, error
-    return count_devices(devices), None
+
+def has_streda_devices(devices: list[dict[str, Any]]) -> bool:
+    """Whether a device list contains Streda devices, i.e. comes from a Streda box."""
+    return any(d.get("manufacturer") == STREDA_ZIGBEE_MANUFACTURER for d in devices)
 
 
 class StredaClient:
@@ -117,11 +121,10 @@ class StredaClient:
         hass: HomeAssistant,
         host: str,
         port: int,
-        username: str | None,
-        password: str | None,
         subscriptions: list[str],
         on_message: Callable[[str, bytes], None],
         on_connection: Callable[[bool], None],
+        on_login_required: Callable[[], None],
     ) -> None:
         self._hass = hass
         self._host = host
@@ -129,7 +132,8 @@ class StredaClient:
         self._subscriptions = subscriptions
         self._on_message = on_message
         self._on_connection = on_connection
-        self._client = _new_client(username, password, "hub")
+        self._on_login_required = on_login_required
+        self._client = _new_client("hub")
         self._client.reconnect_delay_set(min_delay=1, max_delay=60)
         self._client.on_connect = self._paho_connect
         self._client.on_disconnect = self._paho_disconnect
@@ -153,7 +157,9 @@ class StredaClient:
 
     def _paho_connect(self, client: paho.Client, userdata: Any, flags: Any, reason: Any, props: Any) -> None:
         if reason.is_failure:
-            _LOGGER.warning("Streda box %s:%s refused the connection: %s", self._host, self._port, reason)
+            _LOGGER.debug("Streda box %s:%s refused the connection: %s", self._host, self._port, reason)
+            if reason.value in AUTH_FAILURES:
+                self._hass.loop.call_soon_threadsafe(self._on_login_required)
             return
         _LOGGER.debug("Connected to Streda box %s:%s", self._host, self._port)
         client.subscribe([(topic, 0) for topic in self._subscriptions])

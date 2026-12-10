@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "Streda-box {host}",
     "step": {
       "pick": {
         "title": "Isolectra Streda (Unofficial)",
@@ -10,31 +11,30 @@
       },
       "manual": {
         "title": "Isolectra Streda (Unofficial)",
-        "description": "Vul het IP-adres van je Streda-box in (reserveer er een vast adres voor in je router). Het automatisch zoeken vindt alleen boxen op het eigen netwerk van Home Assistant zonder inlog. [Zo vind je het IP-adres]({find_ip_url})\n\nDeze integratie gebruikt een eigen verbinding, naast een eventuele MQTT-koppeling die je al hebt. Ze leest alleen van de box; ze stuurt alleen een opdracht als jij een apparaat schakelt.",
+        "description": "Vul het IP-adres van je Streda-box in. Een vast adres voor de box in je router is aan te raden, maar niet nodig: krijgt de box een nieuw adres, dan vindt de integratie hem zelf terug. Het automatisch zoeken vindt alleen boxen op het eigen netwerk van Home Assistant. [Zo vind je het IP-adres]({find_ip_url})\n\nDeze integratie gebruikt een eigen verbinding, naast een eventuele MQTT-koppeling die je al hebt. Ze leest alleen van de box; ze stuurt alleen een opdracht als jij een apparaat schakelt.",
         "data": {
           "host": "IP-adres van de Streda-box",
           "port": "Poort",
-          "username": "Gebruikersnaam",
-          "password": "Wachtwoord",
           "base_topic": "Zigbee2MQTT-basistopic"
         },
         "data_description": {
           "host": "Bijvoorbeeld 192.168.68.50.",
           "port": "De MQTT-poort van de box, normaal 1883.",
-          "username": "Leeg laten, tenzij je box een inlog vraagt.",
           "base_topic": "Laat op zigbee2mqtt staan, tenzij je box een ander topic gebruikt."
         }
       },
       "reconfigure": {
         "title": "Isolectra Streda (Unofficial)",
-        "description": "Wijzig de verbinding met je Streda-box, bijvoorbeeld als die een nieuw IP-adres heeft gekregen.",
+        "description": "Wijzig de verbinding met je Streda-box, bijvoorbeeld als die een nieuw IP-adres heeft gekregen dat de integratie niet zelf kon vinden, of als de box is vervangen.",
         "data": {
           "host": "IP-adres van de Streda-box",
           "port": "Poort",
-          "username": "Gebruikersnaam",
-          "password": "Wachtwoord",
           "base_topic": "Zigbee2MQTT-basistopic"
         }
+      },
+      "dhcp_confirm": {
+        "title": "Isolectra Streda (Unofficial)",
+        "description": "Er is een Streda-box met {count} apparaten gevonden op {host}. Wil je die instellen?\n\nDeze integratie leest alleen van de box; ze stuurt alleen een opdracht als jij een apparaat schakelt."
       }
     },
     "progress": {
@@ -42,12 +42,25 @@
     },
     "error": {
       "cannot_connect": "Kan geen verbinding maken met de Streda-box. Controleer het IP-adres en de poort, en of Home Assistant op hetzelfde netwerk zit.",
-      "invalid_auth": "De Streda-box weigert de gebruikersnaam of het wachtwoord.",
-      "no_device_list": "Verbonden, maar binnen 10 seconden geen apparatenlijst ontvangen. Is dit een Streda-box, en klopt het basistopic?"
+      "login_required": "De Streda-box vraagt nu om een inlog, waarschijnlijk toegevoegd door Isolectra. Deze integratie kan niet inloggen; alleen Isolectra kan de verbinding weer openzetten.",
+      "no_device_list": "Verbonden, maar binnen 10 seconden geen apparatenlijst ontvangen. Is dit een Streda-box, en klopt het basistopic?",
+      "not_streda_box": "Verbonden, maar dit is geen Streda-box: de apparatenlijst bevat geen Streda-apparaten of geen Zigbee-coördinator."
     },
     "abort": {
       "already_configured": "Deze Streda-box is al ingesteld.",
+      "not_ready": "Er is een Streda-box gevonden, maar een bestaande Streda-koppeling heeft sinds de update nog geen verbinding gehad. Wacht tot die één keer verbonden is en probeer het dan opnieuw.",
+      "not_streda_device": "Dit apparaat is geen Streda-box.",
       "reconfigure_successful": "De verbinding met de Streda-box is bijgewerkt."
+    }
+  },
+  "issues": {
+    "box_not_found": {
+      "title": "Streda-box niet gevonden",
+      "description": "{title} antwoordt niet meer op {host}, en er is geen Streda-box met dezelfde Zigbee-coördinator op het netwerk gevonden. Controleer of de box stroom heeft en aangesloten is, of vul het nieuwe adres in met Opnieuw configureren: Instellingen > Apparaten & diensten > Isolectra Streda (Unofficial) > drie puntjes > Opnieuw configureren.\n\nDe integratie blijft zelf zoeken, hooguit eens per 10 minuten en later eens per uur; deze melding verdwijnt als de box terug is."
+    },
+    "login_required": {
+      "title": "Streda-box vraagt om een inlog",
+      "description": "De Streda-box van {title} op {host} weigert de verbinding, omdat die nu om een inlog vraagt, waarschijnlijk toegevoegd door Isolectra. Deze integratie kan niet inloggen. Je lampen en wandschakelaars blijven gewoon werken; alleen kan Home Assistant je Streda-apparaten niet meer zien of schakelen. Alleen Isolectra kan de verbinding weer openzetten.\n\nDeze melding verdwijnt als de box de verbinding weer accepteert."
     }
   },
   "selector": {
